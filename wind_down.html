@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Wind Down</title>
+<meta name="claude:search" content="An evening wind-down checklist laid out as a timeline counting back from your bedtime. Tick off each step, choose a meal cut-off, and switch optional steps on or off. A sleep routine tracker in warm lamp colours.">
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#f3f1f6;--ink:#231b33;--mute:#665d78;--card:#fff;--amber:#a85d00;--red:#a12c3c;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#171024;--ink:#f4e9df;--mute:#ab9db8;--card:#241a35;--amber:#ffb454;--red:#f0606c;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#171024;--ink:#f4e9df;--mute:#ab9db8;--card:#241a35;--amber:#ffb454;--red:#f0606c;color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 "Atkinson Hyperlegible",system-ui,sans-serif}
+main{max-width:480px;margin:auto;padding:24px 18px}
+h1{margin:0;font-size:2.2rem;line-height:1.1}
+p{color:var(--mute);margin:8px 0}
+.set{display:flex;gap:12px;flex-wrap:wrap;margin:16px 0}
+label.f{flex:1;min-width:130px;color:var(--mute)}
+input[type=time],select{display:block;width:100%;margin-top:4px;padding:10px;font:inherit;border:0;border-radius:10px;background:var(--card);color:var(--ink)}
+ol{list-style:none;margin:20px 0;padding:0 0 0 18px;position:relative}
+ol::before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;border-radius:2px;background:linear-gradient(var(--amber),var(--red))}
+li{margin:0 0 10px}
+li label{display:flex;gap:12px;padding:12px;border-radius:12px;background:var(--card);border:2px solid transparent;cursor:pointer}
+li.next label{border-color:var(--amber)}
+li input{width:24px;height:24px;flex:none;accent-color:var(--red)}
+time{display:block;color:var(--amber);font-weight:700}
+small{display:block;color:var(--mute)}
+li.done b{text-decoration:line-through;color:var(--mute)}
+details{background:var(--card);border-radius:12px;padding:12px}
+details label{display:block;padding:6px 0}
+button{font:inherit;background:none;color:var(--ink);border:1px solid var(--mute);border-radius:10px;padding:8px 14px;margin-top:14px}
+</style>
+</head>
+<body>
+<main>
+<h1>Wind down</h1>
+<p id="status" aria-live="polite"></p>
+<div class="set">
+<label class="f">Bedtime<input type="time" id="bed"></label>
+<label class="f">Last food before bed<select id="meal"><option value="120">2 hours</option><option value="180">3 hours</option><option value="240">4 hours</option></select></label>
+</div>
+<ol id="list"></ol>
+<details><summary>Optional steps</summary><div id="opts"></div></details>
+<button id="reset">Clear tonight’s ticks</button>
+<p>Adapted from Bryan Johnson’s routine. Check with a pharmacist or doctor before adding melatonin or other medication.</p>
+</main>
+<script>
+const S=[
+["meal",0,"Finish your last meal","Digesting and deep sleep compete"],
+["lights",120,"Dim the lights","Warm amber or red lamps"],
+["skin",90,"Skincare","Cleanser, serum, moisturiser"],
+["hair",85,"Haircare","Your scalp routine",1],
+["teeth",75,"Oral hygiene","Floss, brush, scrape tongue"],
+["guard",72,"Put your night guard by the bed","",1],
+["mel",65,"Melatonin","Only if it’s right for you",1],
+["screens",60,"Screens off","Tomorrow can handle the to-do list"],
+["calm",55,"Unwind","Family time or a gentle walk"],
+["read",20,"Read a paper book","10–20 minutes"],
+["breathe",10,"Breathe 4:6","In through the nose for 4, out for 6"],
+["bed",0,"Get into bed","Same time nightly, within 30 minutes"]];
+let st={bed:"22:00",meal:180,on:{},done:{},night:""};
+try{Object.assign(st,JSON.parse(localStorage.getItem("wd")||"{}"))}catch(e){}
+const $=id=>document.getElementById(id);
+const save=()=>{try{localStorage.setItem("wd",JSON.stringify(st))}catch(e){}};
+function render(){
+  const now=new Date(),night=new Date(now-432e5).toDateString();
+  if(st.night!==night){st.night=night;st.done={};save()}
+  const [h,m]=st.bed.split(":").map(Number);
+  const bed=new Date(now-432e5);bed.setHours(h<12?h+24:h,m,0,0);
+  const items=S.filter(s=>!s[4]||st.on[s[0]]).map(s=>({s,at:new Date(bed-(s[0]==="meal"?st.meal:s[1])*6e4)})).sort((a,b)=>a.at-b.at);
+  const next=items.find(i=>!st.done[i.s[0]]);
+  $("list").innerHTML=items.map(({s,at})=>`<li class="${st.done[s[0]]?"done":""} ${next&&next.s===s?"next":""}"><label><input type="checkbox" data-id="${s[0]}" ${st.done[s[0]]?"checked":""}><span><time>${at.toLocaleTimeString([],{hour:"numeric",minute:"2-digit"})}</time><b>${s[2]}</b><small>${s[3]}</small></span></label></li>`).join("");
+  if(!next){$("status").textContent="All done. Sleep well.";return}
+  const mins=Math.round((next.at-now)/6e4);
+  $("status").textContent=mins>0?`Next: ${next.s[2]}, in ${mins>=60?Math.floor(mins/60)+" h ":""}${mins%60} min`:`Time now: ${next.s[2]}`;
+}
+$("bed").value=st.bed;$("meal").value=st.meal;
+$("bed").onchange=e=>{if(e.target.value){st.bed=e.target.value;save();render()}};
+$("meal").onchange=e=>{st.meal=+e.target.value;save();render()};
+$("list").onchange=e=>{st.done[e.target.dataset.id]=e.target.checked;save();render()};
+$("opts").innerHTML=S.filter(s=>s[4]).map(s=>`<label><input type="checkbox" data-id="${s[0]}" ${st.on[s[0]]?"checked":""}> ${s[2]}</label>`).join("");
+$("opts").onchange=e=>{st.on[e.target.dataset.id]=e.target.checked;save();render()};
+$("reset").onclick=()=>{st.done={};save();render()};
+render();setInterval(render,30000);
+</script>
+</body>
+</html>
